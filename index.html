@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BOSS 追蹤器</title>
+<style>
+  :root{--bg:#12151c;--card:#1c212b;--bd:#2d3545;--tx:#e2e8f0;--sub:#94a3b8;--ac:#3b82f6;--ur:#ef4444;--sn:#f59e0b;--dn:#10b981}
+  *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Microsoft JhengHei",sans-serif}
+  body{background:var(--bg);color:var(--tx);margin:0;padding:12px}
+  .wrap{max-width:850px;margin:0 auto}
+  header,.ctrls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+  header{justify-content:space-between;background:var(--card);padding:12px 16px;border-radius:10px;border:1px solid var(--bd)}
+  .clk{font-size:1.4rem;font-weight:bold;color:#38bdf8}
+  button,input{background:var(--card);color:var(--tx);border:1px solid var(--bd);padding:8px 12px;border-radius:8px;font-size:.95rem;cursor:pointer}
+  button.act{background:var(--ac);border-color:var(--ac);font-weight:bold}
+  input{flex:1;min-width:140px;cursor:text}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .card.ur{border-left:5px solid var(--ur);background:#261920}
+  .card.sn{border-left:5px solid var(--sn)}
+  .card.kl{opacity:.45;border-left:5px solid var(--dn)}
+  .tag{background:#283040;padding:2px 6px;border-radius:4px;font-size:.78rem;margin-right:4px}
+  .l3{background:#3b2d54;color:#d8b4fe}.l1{background:#1e3a5f;color:#93c5fd}
+  .tt{font-size:1.1rem;font-weight:bold;margin:4px 0}
+  .mp{font-size:.88rem;color:var(--sub)}.sc{font-size:.78rem;color:#64748b;margin-top:4px}
+  .act-row{display:flex;align-items:center;gap:12px}
+  .tbox{text-align:right;min-width:95px}
+  .nt{font-size:1.2rem;font-weight:bold}
+  .cd{font-size:.88rem;color:var(--sn);font-weight:bold}
+  .ur .cd{color:var(--ur)}
+  .kbtn{padding:10px 14px;border:none;background:#2d3748;color:#fff;font-weight:bold;min-width:75px}
+  .kbtn.chk{background:var(--dn)}
+  @media(max-width:600px){.card{flex-direction:column;align-items:stretch}.act-row{justify-content:space-between;border-top:1px solid var(--bd);padding-top:8px}.tbox{text-align:left}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><div style="font-size:.8rem;color:var(--sub)">現在時間</div><div class="clk" id="clk">--:--:--</div></div>
+    <div style="display:flex;gap:6px">
+      <button id="hBtn" onclick="togHide()">👁️ 顯示全部</button>
+      <button onclick="rst()" style="color:#fca5a5">🔄 重置</button>
+    </div>
+  </header>
+  <div class="ctrls">
+    <button class="act" onclick="setF('ALL',this)">全部</button>
+    <button onclick="setF('Layer 3',this)">Layer 3</button>
+    <button onclick="setF('Layer 1',this)">Layer 1</button>
+    <input id="q" placeholder="搜尋 BOSS 或地圖..." oninput="ren()">
+  </div>
+  <div class="list" id="lst"></div>
+</div>
+<script>
+const raw = [
+  ["Layer 3","w1","牛魔神殿1層 (Demon Bull Temple 1F)","牛雷 (Boltox)","1:00,3:00,5:00,7:00,9:00,11:00"],
+  ["Layer 3","w1","沃瑪森林 (Bullface Forest)","瑪塔 (Mata)","2:00,4:00,6:00,8:00,10:00,12:00"],
+  ["Layer 3","w1","沃瑪教主聖所 (Bullface Fiend King's Sanctuary)","沃瑪鬼王 (Bullface Fiend King)","3:00,6:00,9:00,12:00"],
+  ["Layer 3","w1","白鬼封印陣 (Whitemaur Sealing Circle)","如意皇 (Yeo Wihuang)","1:00,5:00,9:00"],
+  ["Layer 3","w7","泰譎的庭院 (Redmoon Gorge 2F)","泰譎 (Taehyul)","1:00,3:00,5:00,7:00,9:00,11:00"],
+  ["Layer 3","w7","魔教本館 (Demonic Cult Main Hall)","京一 (Yiun)","2:00,5:00,8:00,11:00"],
+  ["Layer 3","w4","夢村沙漠 (Phantasia Desert)","半獸人不動尊 (Nefariox Obdurate Zenith)","2:00,4:00,6:00,8:00,10:00,12:00"],
+  ["Layer 3","w4","霸王封印陣 (Overlord Sealing Circle)","酷力萊卡 (Kurilaica)","3:00,6:00,9:00,12:00"],
+  ["Layer 3","w2","赤月山 (Redmoon Mountain)","周徽 (Juhui)","2:30,5:30,8:30,11:30"],
+  ["Layer 3","w5","沙巴克壁壘 (Great Sabuk Wall Camp)","派勒 (Faluk)","3:30,6:30,9:30,12:00"],
+  ["Layer 3","w5","幻影神殿 (Illusion Temple)","不歷鬼 (Tale Warper Fiend)","1:30,4:30,7:30,10:30"],
+  ["Layer 3","w5","蛇妖平原 (Viperbeast Plain)","盔甲蟲魔帝 (Dusk Armado Emperor)","1:30,3:30,5:30,7:30,9:30,11:30"],
+  ["Layer 3","w3","石雕墓 (Rockcut Tomb)","魔羅 (Mara)","2:30,5:30,8:30,11:30"],
+  ["Layer 3","w3","半獸古墓地 (Nefariox Necropolis)","墓地怪獸狡 (Tombbeast Gyo)","2:30,8:30"],
+  ["Layer 3","w3","石雕墓 (Rockcut Tomb)","腐瀆 (Boodo)","3:30,9:30"],
+  ["Layer 3","w6","比奇縣 (Bicheon Town)","鐵木強 (Cheol Mokgang)","2:30,4:30,6:30,8:30,10:30,12:30"],
+  ["Layer 3","w6","魔人礦山 (Demoniac Mine)","變異紅焰 (Hong Yeo)","1:30,3:30,5:30,7:30,9:30,11:30"],
+  ["Layer 3","w6","比奇縣 (Bicheon Town)","飛天修羅 (Bicheon Sura)","4:30,10:30"],
+  ["Layer 3","w6","幻木林 (Phantom Woods)","威翰 (Wuihan)","5:30,11:30"],
+  ["Layer 3","w6","比奇迷宮 (Bicheon Labyrinth)","混沌雪怪 (Obscene Yeticlops)","6:30,12:30"],
+  ["Layer 1","w1","雲西縣 (Unseo Town)","芝華 (Jihwa)","2:30,5:30,8:30,11:30"],
+  ["Layer 1","w1","七谷山 (Seven Valleys Mountain)","黑甲巨齒 (Black Carapace Dusk Armado)","3:30,6:30,9:30,12:30"],
+  ["Layer 1","w1","七谷山 (Seven Valleys Mountain)","夜目叉 (Nighteyes Yaksha)","3:30,9:30"],
+  ["Layer 1","w1","烈火島 (Roaring Flame Island)","佛侯 (Bulhu)","4:30,10:30"],
+  ["Layer 1","w2","地下監獄 (Underground Jail)","莫格拉希 (Molgrash)","1:30,4:30,7:30,10:30"],
+  ["Layer 1","w2","九龍宮 (Nine Dragon Palace)","魏光靈 (Wi Gwangryeong)","2:30,5:30,8:30,11:30"],
+  ["Layer 1","w2","九龍冰原 (Nine Dragon Ice Field)","怪武剛 (Guemugwang)","5:30,11:30"],
+  ["Layer 1","w2","地下監獄 (Underground Jail)","道盟龍 (Do Maeongryong)","6:30,12:30"],
+  ["Layer 1","w3","原始半獸人的遺跡 (Primal Nefariox Ruins)","克羅格 (Krog)","1:30,7:30"],
+  ["Layer 1","w3","冰封峽谷 (Frozen Gorge)","凱利斯 (Kelis)","2:30,8:30"],
+  ["Layer 1","w3","冰封峽谷 (Frozen Gorge)","塔拉薩 (Talasa)","2:30,5:30,8:30,11:30"],
+  ["Layer 1","w3","古代人的古城 (Ancient One's Old Castle)","巴爾卡斯 (Barkas)","3:30,9:30"],
+  ["Layer 1","w3","九頭蛇神殿 (Hydra's Temple)","莫爾格 (Morg)","4:30,10:30"],
+  ["Layer 1","w3","九頭蛇神殿 (Hydra's Temple)","巴爾甘 (Bargan)","3:30,6:30,9:30,12:30"],
+  ["Layer 1","w3","九頭蛇深層部 (Hydra's Depths)","波爾多 (Bordo)","5:30,11:30"]
+];
+
+let flt='ALL', hid=false, rec=JSON.parse(localStorage.getItem('bRec')||'{}');
+
+function nextSp(ts, now){
+  let c=[];
+  for(let d=-1;d<=1;d++) ts.split(',').forEach(t=>{
+    let [h,m]=t.split(':').map(Number);
+    [h===12?0:h, h===12?12:h+12].forEach(h24=>{
+      let dt=new Date(now.getFullYear(),now.getMonth(),now.getDate()+d,h24,m,0);
+      if(dt>now) c.push(dt);
+    });
+  });
+  return c.sort((a,b)=>a-b)[0];
+}
+
+function tog(id, ts){ rec[id]?delete rec[id]:rec[id]=ts; localStorage.setItem('bRec',JSON.stringify(rec)); ren(); }
+function rst(){ if(confirm('確定重置？')){ rec={}; localStorage.setItem('bRec','{}'); ren(); } }
+function togHide(){ hid=!hid; let b=document.getElementById('hBtn'); b.textContent=hid?'🙈 隱藏已打':'👁️ 顯示全部'; b.classList.toggle('act',hid); ren(); }
+function setF(l,b){ flt=l; document.querySelectorAll('.ctrls button').forEach(x=>x.classList.remove('act')); b.classList.add('act'); ren(); }
+
+function ren(){
+  let now=new Date(), q=document.getElementById('q').value.toLowerCase(), chg=false;
+  document.getElementById('clk').textContent=now.toTimeString().slice(0,8);
+  for(let k in rec) if(now>=rec[k]){ delete rec[k]; chg=true; }
+  if(chg) localStorage.setItem('bRec',JSON.stringify(rec));
+
+  let list=raw.map((r,i)=>{
+    let nd=nextSp(r[4],now), dm=Math.ceil((nd-now)/60000);
+    return {id:i,l:r[0],z:r[1],m:r[2],b:r[3],t:r[4],nd,dm,kl:!!rec[i]};
+  }).filter(x=>(flt==='ALL'||x.l===flt)&&(!hid||!x.kl)&&(!q||x.b.toLowerCase().includes(q)||x.m.toLowerCase().includes(q)))
+    .sort((a,b)=>a.kl!==b.kl?(a.kl?1:-1):a.dm-b.dm);
+
+  document.getElementById('lst').innerHTML=list.map(x=>{
+    let cls=x.kl?'kl':(x.dm<=5?'ur':(x.dm<=15?'sn':''));
+    let h=Math.floor(x.dm/60), m=x.dm%60;
+    let cd=x.dm<=1?'即將重生！':(h>0?`${h}時${m}分後`:`${m}分鐘後`);
+    return `<div class="card ${cls}"><div><div><span class="tag ${x.l==='Layer 3'?'l3':'l1'}">${x.l}</span><span class="tag">${x.z}</span></div><div class="tt">${x.b}</div><div class="mp">📍 ${x.m}</div><div class="sc">時段: ${x.t.replace(/,/g,' / ')}</div></div><div class="act-row"><div class="tbox"><div class="nt">${x.nd.toTimeString().slice(0,5)}</div><div class="cd">${x.kl?'已打完':cd}</div></div><button class="kbtn ${x.kl?'chk':''}" onclick="tog(${x.id},${x.nd.getTime()})">${x.kl?'✔ 已打':'打勾'}</button></div></div>`;
+  }).join('');
+}
+ren(); setInterval(ren,1000);
+</script>
+</body>
+</html>
